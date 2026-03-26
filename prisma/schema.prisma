@@ -1,0 +1,325 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  PROGRAM_MANAGER
+  PARTNER_ENCODER
+  ANALYST
+}
+
+enum ProfileStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+}
+
+enum AssistanceType {
+  FOUR_PS
+  SAP
+  MEDICAL
+  FOOD
+  OTHER
+}
+
+enum ReferralStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+}
+
+enum FollowUpStatus {
+  DUE
+  DONE
+  OVERDUE
+}
+
+model Organization {
+  id           String        @id @default(cuid())
+  name         String
+  barangays    Json
+  users        User[]
+  households   Household[]
+  imports      ImportBatch[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Role {
+  id          String               @id @default(cuid())
+  name        UserRole             @unique
+  description String
+  userRoles   UserRoleAssignment[]
+}
+
+model User {
+  id                 String               @id @default(cuid())
+  name               String
+  email              String               @unique
+  passwordHash       String?
+  organizationId     String
+  organization       Organization         @relation(fields: [organizationId], references: [id])
+  assignedHouseholds Household[]          @relation("AssignedEncoder")
+  createdProfiles    HouseholdProfile[]   @relation("CreatedProfiles")
+  userRoles          UserRoleAssignment[]
+  ownedReferrals     Referral[]           @relation("ReferralOwner")
+  ownedFollowUps     FollowUp[]           @relation("FollowUpOwner")
+  auditLogs          AuditLog[]
+  imports            ImportBatch[]
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+}
+
+model UserRoleAssignment {
+  userId String
+  roleId String
+  user   User @relation(fields: [userId], references: [id])
+  role   Role @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+}
+
+model Household {
+  id               String            @id @default(cuid())
+  externalId       String            @unique
+  barangay         String
+  purok            String
+  organizationId   String
+  organization     Organization      @relation(fields: [organizationId], references: [id])
+  assignedEncoderId String?
+  assignedEncoder  User?             @relation("AssignedEncoder", fields: [assignedEncoderId], references: [id])
+  profiles         HouseholdProfile[]
+  members          HouseholdMember[]
+  assistanceRecords AssistanceRecord[]
+  caseFiles        CaseFile[]
+  consentRecords   ConsentRecord[]
+  referrals        Referral[]
+  followUps        FollowUp[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model HouseholdProfile {
+  id                  String                       @id @default(cuid())
+  householdId         String
+  household           Household                    @relation(fields: [householdId], references: [id])
+  version             Int
+  status              ProfileStatus
+  collectedAt         DateTime
+  submittedAt         DateTime?
+  createdById         String?
+  createdBy           User?                        @relation("CreatedProfiles", fields: [createdById], references: [id])
+  basicHousehold      Json
+  memberCount         Int
+  rawSnapshot         Json
+  housingSanitation   ProfileHousingSanitation?
+  healthNutrition     ProfileHealthNutrition?
+  educationLivelihood ProfileEducationLivelihood?
+  socialParticipation ProfileSocialParticipation?
+  vulnerabilityFlags  ProfileVulnerabilityFlag[]
+  consentRecords      ConsentRecord[]
+  members             HouseholdMember[]
+  auditLogs           AuditLog[]
+  createdAt           DateTime                     @default(now())
+  updatedAt           DateTime                     @updatedAt
+
+  @@unique([householdId, version])
+}
+
+model HouseholdMember {
+  id                    String            @id @default(cuid())
+  householdId           String
+  household             Household         @relation(fields: [householdId], references: [id])
+  profileId             String?
+  profile               HouseholdProfile? @relation(fields: [profileId], references: [id])
+  fullName              String
+  sex                   String
+  age                   Int
+  relationshipToHead    String
+  civilStatus           String
+  educationalAttainment String
+  occupation            String
+  monthlyIncome         Decimal           @db.Decimal(12, 2)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+}
+
+model ProfileHousingSanitation {
+  id                     String           @id @default(cuid())
+  profileId              String           @unique
+  profile                HouseholdProfile @relation(fields: [profileId], references: [id])
+  houseType              String
+  hasElectricity         Boolean
+  hasInternet            Boolean
+  wasteDisposal          Json
+  waterSource            Json
+  toiletFacility         String
+  backgroundGardening    Json
+  pets                   Json
+  floodProne             Boolean
+  floodMonitoringChannels Json
+  solarLampPostNearby    Boolean
+  hasCctv                Boolean
+}
+
+model ProfileHealthNutrition {
+  id                    String           @id @default(cuid())
+  profileId             String           @unique
+  profile               HouseholdProfile @relation(fields: [profileId], references: [id])
+  mealsPerDay           Int
+  signsOfMalnutrition   Boolean
+  weeklyFoodBudget      Decimal          @db.Decimal(12, 2)
+  foodsUsuallyBought    String
+  childSnackFoods       String
+  foodStorage           Json
+  facilityUsageMoments  Json
+  firstConsultedContacts Json
+  unmetMedicalNeed      Boolean
+  unmetMedicalReasons   Json
+  accessToHealthcare    Boolean
+  hasHealthInsurance    Boolean
+  illnessInHousehold    Boolean
+  illnessDetails        String?
+  pregnantPresent       Boolean
+  pregnancyAgeWeeks     Int?
+  prenatalSupervision   Boolean
+  prenatalSupervisor    String?
+  recentBirth           Boolean
+  deliveryAttendants    Json
+  deliveryLocation      String?
+  babyVaccinated        Boolean?
+  sleepHours            Int
+  sleepDisruptors       Json
+}
+
+model ProfileEducationLivelihood {
+  id                        String           @id @default(cuid())
+  profileId                 String           @unique
+  profile                   HouseholdProfile @relation(fields: [profileId], references: [id])
+  schoolAgeChildrenEnrolled Boolean
+  nonEnrollmentReasons      Json
+  mainSourceOfIncome        String
+  incomeSufficient          Boolean
+  governmentAssistance      Json
+}
+
+model ProfileSocialParticipation {
+  id                     String           @id @default(cuid())
+  profileId              String           @unique
+  profile                HouseholdProfile @relation(fields: [profileId], references: [id])
+  inCommunityOrganization Boolean
+  organizationNames      Json
+}
+
+model ProfileVulnerabilityFlag {
+  id                String           @id @default(cuid())
+  profileId         String
+  profile           HouseholdProfile @relation(fields: [profileId], references: [id])
+  category          String
+  score             Int
+  critical          Boolean          @default(false)
+  note              String?
+}
+
+model AssistanceRecord {
+  id          String         @id @default(cuid())
+  householdId String
+  household   Household      @relation(fields: [householdId], references: [id])
+  type        AssistanceType
+  description String
+  source      String
+  grantedAt   DateTime
+}
+
+model CaseFile {
+  id          String      @id @default(cuid())
+  householdId String
+  household   Household   @relation(fields: [householdId], references: [id])
+  title       String
+  status      String
+  summary     String
+  referrals   Referral[]
+  followUps   FollowUp[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Referral {
+  id          String         @id @default(cuid())
+  householdId String?
+  household   Household?     @relation(fields: [householdId], references: [id])
+  caseFileId  String?
+  caseFile    CaseFile?      @relation(fields: [caseFileId], references: [id])
+  ownerId     String?
+  owner       User?          @relation("ReferralOwner", fields: [ownerId], references: [id])
+  title       String
+  note        String
+  status      ReferralStatus
+  dueDate     DateTime
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model FollowUp {
+  id           String         @id @default(cuid())
+  householdId  String?
+  household    Household?     @relation(fields: [householdId], references: [id])
+  caseFileId   String?
+  caseFile     CaseFile?      @relation(fields: [caseFileId], references: [id])
+  ownerId      String?
+  owner        User?          @relation("FollowUpOwner", fields: [ownerId], references: [id])
+  status       FollowUpStatus
+  scheduledAt  DateTime
+  note         String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model ConsentRecord {
+  id                        String            @id @default(cuid())
+  householdId               String
+  household                 Household         @relation(fields: [householdId], references: [id])
+  profileId                 String?
+  profile                   HouseholdProfile? @relation(fields: [profileId], references: [id])
+  intervieweeName           String?
+  intervieweeSignaturePresent Boolean
+  interviewerName           String
+  designation               String
+  privacyNoticeAccepted     Boolean
+  certificationAccepted     Boolean
+  dateAccomplished          DateTime
+  createdAt                 DateTime          @default(now())
+}
+
+model AuditLog {
+  id         String            @id @default(cuid())
+  actorId    String?
+  actor      User?             @relation(fields: [actorId], references: [id])
+  profileId  String?
+  profile    HouseholdProfile? @relation(fields: [profileId], references: [id])
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime          @default(now())
+}
+
+model ImportBatch {
+  id             String        @id @default(cuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  createdById    String?
+  createdBy      User?         @relation(fields: [createdById], references: [id])
+  fileName       String
+  status         String
+  rowCount       Int
+  sourceType     String
+  errorSummary   Json?
+  createdAt      DateTime      @default(now())
+}
