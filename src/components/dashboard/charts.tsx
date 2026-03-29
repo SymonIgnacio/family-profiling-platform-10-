@@ -163,6 +163,80 @@ export function StatusMixChart({ data }: { data: StatusPoint[] }) {
   );
 }
 
+export function ValueDonutChart({
+  data,
+  totalLabel = "records",
+}: {
+  data: ValuePoint[];
+  totalLabel?: string;
+}) {
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+  const colors = [
+    palette.teal,
+    palette.amber,
+    palette.rust,
+    palette.dark,
+    palette.stone,
+  ];
+
+  return (
+    <div className="grid gap-3 lg:grid-cols-[180px_1fr]">
+      <div className="relative h-48">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              dataKey="value"
+              nameKey="label"
+              innerRadius={48}
+              outerRadius={72}
+              paddingAngle={2}
+              strokeWidth={0}
+              isAnimationActive={false}
+            >
+              {data.map((item, index) => (
+                <Cell
+                  key={item.label}
+                  fill={item.color ?? colors[index % colors.length]}
+                />
+              ))}
+            </Pie>
+            <Tooltip contentStyle={tooltipStyle} />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span className="font-display text-3xl font-semibold text-[var(--foreground)]">
+            {total}
+          </span>
+          <span className="text-[11px] uppercase tracking-[0.18em] text-[var(--muted)]">
+            {totalLabel}
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        {data.map((item, index) => (
+          <div
+            key={item.label}
+            className="flex items-center justify-between rounded-2xl border border-[var(--line)] bg-white/75 px-3 py-2"
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: item.color ?? colors[index % colors.length] }}
+              />
+              <span className="text-sm text-[var(--foreground)]">{item.label}</span>
+            </div>
+            <span className="text-sm font-medium text-[var(--foreground)]">
+              {item.value}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function RiskByBarangayChart({ data }: { data: RiskPoint[] }) {
   return (
     <div className="h-64">
@@ -182,6 +256,57 @@ export function RiskByBarangayChart({ data }: { data: RiskPoint[] }) {
           <Bar dataKey="high" fill={palette.rust} radius={[0, 8, 8, 0]} isAnimationActive={false} />
           <Bar dataKey="elevated" fill={palette.amber} radius={[0, 8, 8, 0]} isAnimationActive={false} />
           <Bar dataKey="stable" fill={palette.teal} radius={[0, 8, 8, 0]} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function HorizontalValueChart({
+  data,
+}: {
+  data: ValuePoint[];
+}) {
+  const colors = [
+    palette.teal,
+    palette.amber,
+    palette.rust,
+    palette.dark,
+    palette.stone,
+  ];
+
+  return (
+    <div className="h-64">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart
+          data={data}
+          layout="vertical"
+          margin={{ top: 8, right: 0, left: 0, bottom: 0 }}
+        >
+          <CartesianGrid horizontal={false} stroke={palette.grid} />
+          <XAxis
+            type="number"
+            tick={{ fill: palette.stone, fontSize: 11 }}
+            tickLine={false}
+            axisLine={false}
+          />
+          <YAxis
+            dataKey="label"
+            type="category"
+            tick={{ fill: palette.stone, fontSize: 11 }}
+            tickLine={false}
+            axisLine={false}
+            width={116}
+          />
+          <Tooltip contentStyle={tooltipStyle} />
+          <Bar dataKey="value" radius={[0, 8, 8, 0]} isAnimationActive={false}>
+            {data.map((item, index) => (
+              <Cell
+                key={item.label}
+                fill={item.color ?? colors[index % colors.length]}
+              />
+            ))}
+          </Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>

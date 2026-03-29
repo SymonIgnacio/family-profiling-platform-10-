@@ -1,65 +1,36 @@
+import {
+  HorizontalValueChart,
+  ValueDonutChart,
+} from "@/components/dashboard/charts";
 import { AppShell } from "@/components/app-shell";
 import { SectionCard } from "@/components/section-card";
 import { getCurrentUser } from "@/lib/auth";
-import { listHouseholdRecords } from "@/lib/repository";
+import {
+  getDescriptiveAnalyticsSnapshot,
+  type AnalyticsValuePoint,
+  type DescriptiveAnalyticsFilters,
+  type PercentageKpi,
+} from "@/lib/descriptive-analytics";
 
 type AnalyticsPageProps = {
-  searchParams: Promise<{
-    barangay?: string;
-    status?: string;
-    reviewState?: string;
-  }>;
+  searchParams: Promise<DescriptiveAnalyticsFilters>;
 };
 
-export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps) {
-  const user = await getCurrentUser();
+export default async function AnalyticsPage({
+  searchParams,
+}: AnalyticsPageProps) {
   const filters = await searchParams;
-  const households = await listHouseholdRecords();
-  const barangays = [...new Set(households.map((item) => item.barangay))].sort();
-
-  const filtered = households.filter((item) => {
-    if (filters.barangay && filters.barangay !== "ALL" && item.barangay !== filters.barangay) {
-      return false;
-    }
-
-    if (filters.status && filters.status !== "ALL" && item.profile.status !== filters.status) {
-      return false;
-    }
-
-    if (
-      filters.reviewState &&
-      filters.reviewState !== "ALL" &&
-      item.profile.review?.state !== filters.reviewState
-    ) {
-      return false;
-    }
-
-    return true;
-  });
-
-  const housingCounts = countBy(filtered, (item) => item.profile.housingSanitation.houseType);
-  const waterCounts = countBy(filtered, (item) => item.profile.housingSanitation.waterSource);
-  const healthCounts = {
-    unmetMedicalNeed: filtered.filter((item) => item.profile.healthNutrition.unmetMedicalNeed).length,
-    noInsurance: filtered.filter((item) => !item.profile.healthNutrition.hasHealthInsurance).length,
-    malnutritionFlags: filtered.filter((item) => item.profile.healthNutrition.signsOfMalnutrition).length,
-  };
-  const educationCounts = {
-    outOfSchool: filtered.filter((item) => !item.profile.educationLivelihood.schoolAgeChildrenEnrolled).length,
-    incomeInsufficient: filtered.filter((item) => !item.profile.educationLivelihood.incomeSufficient).length,
-  };
-  const socialCounts = {
-    inCommunityGroups: filtered.filter((item) => item.profile.socialParticipation.inCommunityOrganization).length,
-    seniors: filtered.filter((item) => item.profile.vulnerability.seniorPresent).length,
-    pwd: filtered.filter((item) => item.profile.vulnerability.pwdPresent).length,
-  };
+  const [user, snapshot] = await Promise.all([
+    getCurrentUser(),
+    getDescriptiveAnalyticsSnapshot(filters),
+  ]);
 
   return (
     <AppShell
       currentPath="/analytics"
       eyebrow="Descriptive analytics"
-      title="Community summaries by household, service, and vulnerability."
-      description="This page keeps the original descriptive reporting goals visible beside the operations-first dashboard."
+      title="Community summaries aligned to the suggested KPI and analytics set."
+      description="This page now complements the operations dashboard with descriptive household, service, health, environment, and livelihood reporting."
       user={user}
     >
       <SectionCard
@@ -67,114 +38,352 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
         eyebrow="Scope"
         description="Use these to focus the descriptive summaries without leaving the page."
       >
-        <form className="grid gap-3 md:grid-cols-3">
-          <select name="barangay" defaultValue={filters.barangay ?? "ALL"} className="input-field">
+        <form className="grid gap-3 md:grid-cols-4">
+          <select
+            name="barangay"
+            defaultValue={snapshot.filters.barangay ?? "ALL"}
+            className="input-field"
+          >
             <option value="ALL">All barangays</option>
-            {barangays.map((barangay) => (
+            {snapshot.barangays.map((barangay) => (
               <option key={barangay} value={barangay}>
                 {barangay}
               </option>
             ))}
           </select>
-          <select name="status" defaultValue={filters.status ?? "ALL"} className="input-field">
+          <select
+            name="status"
+            defaultValue={snapshot.filters.status ?? "ALL"}
+            className="input-field"
+          >
             <option value="ALL">All statuses</option>
             <option value="DRAFT">Draft</option>
             <option value="SUBMITTED">Submitted</option>
             <option value="UNDER_REVIEW">Under review</option>
           </select>
-          <select name="reviewState" defaultValue={filters.reviewState ?? "ALL"} className="input-field">
+          <select
+            name="reviewState"
+            defaultValue={snapshot.filters.reviewState ?? "ALL"}
+            className="input-field"
+          >
             <option value="ALL">All review states</option>
             <option value="PENDING">Pending</option>
             <option value="APPROVED">Approved</option>
             <option value="RETURNED">Returned</option>
           </select>
-          <button type="submit" className="ink-on-dark inline-flex rounded-full bg-[var(--foreground)] px-4 py-2 text-sm font-medium text-white">
+          <button
+            type="submit"
+            className="ink-on-dark inline-flex rounded-full bg-[var(--foreground)] px-4 py-2 text-sm font-medium text-white"
+          >
             Apply filters
           </button>
         </form>
       </SectionCard>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <SectionCard title="Household overview" eyebrow="Counts" description="Top-level descriptive totals for the selected scope.">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Metric label="Households" value={filtered.length} />
-            <Metric label="Members" value={filtered.reduce((sum, item) => sum + item.profile.members.length, 0)} />
-            <Metric label="Review-ready" value={filtered.filter((item) => item.profile.review?.state === "PENDING").length} />
+      <div className="mt-4 grid gap-4 xl:grid-cols-4">
+        <CountMetric
+          label="Households"
+          value={snapshot.overview.households}
+          hint="Current filtered household count."
+        />
+        <CountMetric
+          label="Members"
+          value={snapshot.overview.members}
+          hint="All listed family members in scope."
+        />
+        <CountMetric
+          label="Review-ready"
+          value={snapshot.overview.reviewReady}
+          hint="Profiles waiting on reviewer action."
+        />
+        <CountMetric
+          label="Barangays in scope"
+          value={snapshot.overview.barangaysInScope}
+          hint="Distinct barangays represented after filtering."
+        />
+      </div>
+
+      <SectionCard
+        className="mt-4"
+        title="Household Services Coverage"
+        eyebrow="Suggested KPIs"
+        description="Percentage-based service and environmental access indicators for the current scope."
+      >
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {snapshot.serviceKpis.map((metric) => (
+            <PercentageMetricCard key={metric.label} metric={metric} />
+          ))}
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        className="mt-4"
+        title="Health and Vulnerability Coverage"
+        eyebrow="Suggested KPIs"
+        description="Percentage-based household health, pregnancy, illness, and vulnerability indicators."
+      >
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {snapshot.healthAndVulnerabilityKpis.map((metric) => (
+            <PercentageMetricCard key={metric.label} metric={metric} />
+          ))}
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        className="mt-4"
+        title="Education and Livelihood Coverage"
+        eyebrow="Suggested KPIs"
+        description="Percentage-based enrollment, income, and assistance coverage using the current household-level form data."
+      >
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {snapshot.educationAndLivelihoodKpis.map((metric) => (
+            <PercentageMetricCard key={metric.label} metric={metric} />
+          ))}
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        className="mt-4"
+        title="Health Analysis"
+        eyebrow="Suggested charts"
+        description="Consultation behavior, pregnancy monitoring, delivery details, and sleep patterns."
+      >
+        <div className="grid gap-4 xl:grid-cols-2">
+          <ChartPanel
+            title="Consultation behavior"
+            description="First points of contact when households seek help."
+            data={snapshot.healthAnalysis.consultationBehavior}
+            chart="bar"
+          />
+          <ChartPanel
+            title="Pregnancy monitoring"
+            description="Pregnant households with and without prenatal supervision."
+            data={snapshot.healthAnalysis.prenatalMonitoring}
+            chart="donut"
+            totalLabel="pregnancy cases"
+          />
+          <ChartPanel
+            title="Delivery locations"
+            description="Where recent births were recorded."
+            data={snapshot.healthAnalysis.deliveryLocations}
+            chart="donut"
+            totalLabel="recent births"
+          />
+          <ChartPanel
+            title="Delivery attendants"
+            description="Who assisted recent births in the current scope."
+            data={snapshot.healthAnalysis.deliveryAttendants}
+            chart="bar"
+          />
+          <ChartPanel
+            title="Sleep duration"
+            description="Household-reported sleep-hour buckets."
+            data={snapshot.healthAnalysis.sleepHours}
+            chart="donut"
+            totalLabel="reported"
+          />
+          <ChartPanel
+            title="Sleep disruptors"
+            description="Top causes of disrupted sleep in the latest profiles."
+            data={snapshot.healthAnalysis.sleepDisruptors}
+            chart="bar"
+          />
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        className="mt-4"
+        title="Environmental Analysis"
+        eyebrow="Suggested charts"
+        description="Housing, water, sanitation, flood exposure, and safety facilities."
+      >
+        <div className="grid gap-4 xl:grid-cols-2">
+          <ChartPanel
+            title="House type"
+            description="Ownership and shelter arrangement mix."
+            data={snapshot.environmentalAnalysis.houseTypes}
+            chart="donut"
+            totalLabel="households"
+          />
+          <ChartPanel
+            title="Water source"
+            description="Primary household water-source mix."
+            data={snapshot.environmentalAnalysis.waterSources}
+            chart="bar"
+          />
+          <ChartPanel
+            title="Waste disposal"
+            description="Current disposal practices recorded in the profile."
+            data={snapshot.environmentalAnalysis.wasteDisposal}
+            chart="bar"
+          />
+          <ChartPanel
+            title="Toilet access"
+            description="Private versus shared toilet access."
+            data={snapshot.environmentalAnalysis.toiletAccess}
+            chart="donut"
+            totalLabel="households"
+          />
+          <ChartPanel
+            title="Flood exposure"
+            description="Flood-prone households compared with the rest of the scope."
+            data={snapshot.environmentalAnalysis.floodExposure}
+            chart="donut"
+            totalLabel="households"
+          />
+          <ChartPanel
+            title="Flood alert coverage"
+            description="Flood-prone households receiving updates versus those without alerts."
+            data={snapshot.environmentalAnalysis.floodAlertCoverage}
+            chart="bar"
+          />
+          <div className="xl:col-span-2">
+            <ChartPanel
+              title="Safety facilities"
+              description="Coverage of nearby solar lamp posts and CCTV in the immediate environment."
+              data={snapshot.environmentalAnalysis.safetyFacilities}
+              chart="bar"
+            />
           </div>
-        </SectionCard>
+        </div>
+      </SectionCard>
 
-        <SectionCard title="Housing and environment" eyebrow="Living conditions" description="House type and water access for the selected households.">
-          <KeyValueList items={[...toEntries(housingCounts), ...toEntries(waterCounts)]} />
-        </SectionCard>
-      </div>
-
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <SectionCard title="Health and nutrition" eyebrow="Access" description="Health-related descriptive counts from the latest profiles.">
-          <KeyValueList
-            items={[
-              ["Unmet medical need", healthCounts.unmetMedicalNeed],
-              ["No health insurance", healthCounts.noInsurance],
-              ["Malnutrition flags", healthCounts.malnutritionFlags],
-            ]}
+      <SectionCard
+        className="mt-4"
+        title="Education and Livelihood Analysis"
+        eyebrow="Suggested charts"
+        description="Enrollment, non-enrollment reasons, income mix, assistance programs, and organization participation."
+      >
+        <div className="grid gap-4 xl:grid-cols-2">
+          <ChartPanel
+            title="Enrollment status"
+            description="Household-level school-enrollment indicator from the current form."
+            data={snapshot.educationAndLivelihoodAnalysis.enrollmentStatus}
+            chart="donut"
+            totalLabel="households"
           />
-        </SectionCard>
-
-        <SectionCard title="Education and livelihood" eyebrow="Schooling and income" description="Education and income sufficiency indicators.">
-          <KeyValueList
-            items={[
-              ["Out of school", educationCounts.outOfSchool],
-              ["Income insufficient", educationCounts.incomeInsufficient],
-            ]}
+          <ChartPanel
+            title="Non-enrollment reasons"
+            description="Reasons reported for households with out-of-school children."
+            data={snapshot.educationAndLivelihoodAnalysis.nonEnrollmentReasons}
+            chart="bar"
           />
-        </SectionCard>
-
-        <SectionCard title="Social participation and inclusion" eyebrow="Community context" description="Inclusion and social participation markers.">
-          <KeyValueList
-            items={[
-              ["Community groups", socialCounts.inCommunityGroups],
-              ["Senior present", socialCounts.seniors],
-              ["PWD present", socialCounts.pwd],
-            ]}
+          <ChartPanel
+            title="Income source mix"
+            description="Main sources of income bucketed into stable descriptive groups."
+            data={snapshot.educationAndLivelihoodAnalysis.incomeSourceMix}
+            chart="bar"
           />
-        </SectionCard>
-      </div>
+          <ChartPanel
+            title="Income sufficiency"
+            description="Households reporting sufficient versus insufficient income."
+            data={snapshot.educationAndLivelihoodAnalysis.incomeSufficiency}
+            chart="donut"
+            totalLabel="households"
+          />
+          <ChartPanel
+            title="Assistance programs"
+            description="Government assistance options selected in the household profiles."
+            data={snapshot.educationAndLivelihoodAnalysis.assistancePrograms}
+            chart="bar"
+          />
+          <ChartPanel
+            title="Organization participation"
+            description="Community-group participation in the current scope."
+            data={snapshot.educationAndLivelihoodAnalysis.organizationParticipation}
+            chart="donut"
+            totalLabel="households"
+          />
+        </div>
+      </SectionCard>
     </AppShell>
   );
 }
 
-function countBy<T>(items: T[], selector: (item: T) => string) {
-  return items.reduce<Record<string, number>>((accumulator, item) => {
-    const key = selector(item) || "Unknown";
-    accumulator[key] = (accumulator[key] ?? 0) + 1;
-    return accumulator;
-  }, {});
-}
-
-function toEntries(record: Record<string, number>) {
-  return Object.entries(record).sort((left, right) => right[1] - left[1]);
-}
-
-function Metric({ label, value }: { label: string; value: number }) {
+function CountMetric({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: number;
+  hint: string;
+}) {
   return (
-    <div className="rounded-[18px] bg-white/70 p-3.5">
-      <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--muted)]">{label}</p>
-      <p className="mt-2 font-display text-[1.75rem] font-semibold">{value}</p>
+    <div className="rounded-[18px] border border-[var(--line)] bg-white/78 p-3.5">
+      <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--muted)]">
+        {label}
+      </p>
+      <p className="mt-1.5 font-display text-[1.95rem] font-semibold text-[var(--foreground)]">
+        {value}
+      </p>
+      <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{hint}</p>
     </div>
   );
 }
 
-function KeyValueList({ items }: { items: Array<[string, number]> }) {
+function PercentageMetricCard({ metric }: { metric: PercentageKpi }) {
+  const accentClass =
+    metric.tone === "amber"
+      ? "bg-[var(--warning)]"
+      : metric.tone === "rust"
+        ? "bg-[var(--alert)]"
+        : "bg-[var(--accent)]";
+
   return (
-    <div className="space-y-2">
-      {items.map(([label, value], index) => (
-        <div
-          key={`${label}-${index}`}
-          className="flex items-center justify-between rounded-[16px] border border-[rgba(31,31,29,0.08)] bg-white/70 px-3 py-2"
-        >
-          <span className="text-sm text-[var(--foreground)]">{label}</span>
-          <span className="text-sm font-semibold text-[var(--foreground)]">{value}</span>
-        </div>
-      ))}
+    <div className="rounded-[18px] border border-[var(--line)] bg-white/78 p-3.5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--muted)]">
+          {metric.label}
+        </p>
+        <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${accentClass}`} />
+      </div>
+      <p className="mt-2 font-display text-[1.9rem] font-semibold text-[var(--foreground)]">
+        {metric.percent === null ? "—" : `${metric.percent}%`}
+      </p>
+      <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{metric.hint}</p>
+    </div>
+  );
+}
+
+function ChartPanel({
+  title,
+  description,
+  data,
+  chart,
+  totalLabel,
+}: {
+  title: string;
+  description: string;
+  data: AnalyticsValuePoint[];
+  chart: "bar" | "donut";
+  totalLabel?: string;
+}) {
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+
+  return (
+    <div className="rounded-[18px] border border-[var(--line)] bg-white/72 p-3.5">
+      <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--muted)]">
+        {title}
+      </p>
+      <p className="mt-1.5 text-sm leading-6 text-[var(--muted)]">{description}</p>
+      <div className="mt-4">
+        {total === 0 ? (
+          <ChartEmptyState />
+        ) : chart === "donut" ? (
+          <ValueDonutChart data={data} totalLabel={totalLabel ?? "records"} />
+        ) : (
+          <HorizontalValueChart data={data} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ChartEmptyState() {
+  return (
+    <div className="flex h-48 items-center justify-center rounded-[18px] border border-dashed border-[var(--line)] bg-[rgba(255,255,255,0.45)] px-4 text-center text-sm text-[var(--muted)]">
+      No applicable households in the current filter.
     </div>
   );
 }
