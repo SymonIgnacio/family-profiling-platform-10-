@@ -10,8 +10,8 @@ export default async function ImportsPage() {
     <AppShell
       currentPath="/imports"
       eyebrow="Spreadsheet exchange"
-      title="Import, validate, and export data without breaking the model."
-      description="Workbook templates preserve a clean contract for household masters, member rosters, and profile responses so partner data can move safely into the platform."
+      title="Validate and export workbook data with less friction."
+      description="Templates, validation, and exports are kept on one compact page so admin users can move data without breaking the model."
       user={user}
     >
       <ImportConsole canExport={canExportData(user.role)} />

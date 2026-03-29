@@ -16,6 +16,18 @@ export function canManageReferrals(role: UserRole) {
   return role === "ADMIN" || role === "PROGRAM_MANAGER";
 }
 
+export function canReviewProfiles(role: UserRole) {
+  return role === "ADMIN" || role === "PROGRAM_MANAGER";
+}
+
+export function canManageUsers(role: UserRole) {
+  return role === "ADMIN";
+}
+
+export function canViewAdmin(role: UserRole) {
+  return role === "ADMIN";
+}
+
 export function maskSensitiveValue(value: string, role: UserRole) {
   if (canViewHouseholdPII(role)) {
     return value;

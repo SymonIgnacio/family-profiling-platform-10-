@@ -23,6 +23,9 @@
 # misc
 .DS_Store
 *.pem
+.appdata/
+.localappdata/
+.tmp/
 
 # debug
 npm-debug.log*

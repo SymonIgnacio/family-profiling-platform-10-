@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f3ede3;
+  --background: #efe7dc;
   --foreground: #1f1f1d;
-  --panel: rgba(255, 255, 255, 0.82);
-  --panel-strong: rgba(255, 255, 255, 0.94);
-  --line: rgba(31, 31, 29, 0.08);
+  --panel: rgba(255, 255, 255, 0.86);
+  --panel-strong: rgba(255, 255, 255, 0.96);
+  --line: rgba(31, 31, 29, 0.09);
   --muted: #6a665f;
   --accent: #1d7b72;
   --accent-strong: #0d5e58;
   --alert: #b44f25;
   --warning: #d38a24;
-  --shadow: 0 24px 80px rgba(38, 32, 25, 0.12);
+  --shadow: 0 10px 24px rgba(38, 32, 25, 0.06);
 }
 
 @theme inline {
@@ -27,9 +27,8 @@
 
 html {
   background:
-    radial-gradient(circle at top left, rgba(29, 123, 114, 0.14), transparent 34%),
-    radial-gradient(circle at 85% 10%, rgba(212, 138, 36, 0.15), transparent 24%),
-    linear-gradient(180deg, #f8f1e7 0%, #f0e8dc 55%, #ede3d5 100%);
+    radial-gradient(circle at top left, rgba(29, 123, 114, 0.08), transparent 28%),
+    linear-gradient(180deg, #f6f0e8 0%, #efe7dc 100%);
 }
 
 body {
@@ -50,21 +49,21 @@ a {
 
 .app-grid {
   background-image:
-    linear-gradient(rgba(31, 31, 29, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(31, 31, 29, 0.035) 1px, transparent 1px);
-  background-size: 36px 36px;
+    linear-gradient(rgba(31, 31, 29, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(31, 31, 29, 0.03) 1px, transparent 1px);
+  background-size: 44px 44px;
 }
 
 .surface-panel {
   background: var(--panel);
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(8px);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
 }
 
 .surface-panel-strong {
   background: var(--panel-strong);
-  backdrop-filter: blur(22px);
+  backdrop-filter: blur(10px);
   border: 1px solid rgba(31, 31, 29, 0.06);
   box-shadow: var(--shadow);
 }
@@ -79,59 +78,47 @@ a {
   color: transparent;
 }
 
-.fade-up {
-  animation: fade-up 0.8s ease both;
-}
-
-.fade-up-delay {
-  animation: fade-up 1s ease both;
-  animation-delay: 0.12s;
-}
-
+.fade-up,
+.fade-up-delay,
 .fade-up-delay-2 {
-  animation: fade-up 1.15s ease both;
-  animation-delay: 0.22s;
-}
-
-.glow-ring {
-  position: relative;
-  overflow: hidden;
-}
-
-.glow-ring::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background:
-    linear-gradient(
-      120deg,
-      rgba(29, 123, 114, 0.45),
-      rgba(255, 255, 255, 0.2),
-      rgba(180, 79, 37, 0.35)
-    );
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-}
-
-.orb {
-  background:
-    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.9), transparent 45%),
-    radial-gradient(circle at 70% 70%, rgba(13, 94, 88, 0.18), transparent 48%),
-    linear-gradient(135deg, rgba(29, 123, 114, 0.18), rgba(211, 138, 36, 0.16));
+  animation: none;
 }
 
 .metric-chip {
   border: 1px solid rgba(31, 31, 29, 0.08);
-  background: rgba(255, 255, 255, 0.56);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.input-field {
+  width: 100%;
+  border-radius: 0.875rem;
+  border: 1px solid rgba(31, 31, 29, 0.08);
+  background: #fff;
+  padding: 0.75rem 0.875rem;
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.input-field:focus {
+  border-color: rgba(29, 123, 114, 0.45);
+  box-shadow: 0 0 0 3px rgba(29, 123, 114, 0.12);
+}
+
+.ink-on-dark {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+
+.ink-on-dark span,
+.ink-on-dark svg {
+  color: inherit !important;
+  fill: none;
+  stroke: currentColor;
 }
 
 .table-grid {
   display: grid;
-  grid-template-columns: 2.2fr 1fr 1fr 1fr 1.1fr 1fr;
+  grid-template-columns: 2.3fr 0.8fr 0.95fr 0.7fr 0.9fr 1.05fr;
 }
 
 @media (max-width: 960px) {
@@ -144,14 +131,15 @@ a {
   }
 }
 
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+button,
+a,
+input,
+select,
+textarea {
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease,
+    opacity 140ms ease;
 }

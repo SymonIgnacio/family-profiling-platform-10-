@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -18,6 +18,12 @@ enum ProfileStatus {
   DRAFT
   SUBMITTED
   UNDER_REVIEW
+}
+
+enum ReviewState {
+  PENDING
+  APPROVED
+  RETURNED
 }
 
 enum AssistanceType {
@@ -70,6 +76,7 @@ model User {
   userRoles          UserRoleAssignment[]
   ownedReferrals     Referral[]           @relation("ReferralOwner")
   ownedFollowUps     FollowUp[]           @relation("FollowUpOwner")
+  reviewedProfiles   ProfileReview[]      @relation("ProfileReviewer")
   auditLogs          AuditLog[]
   imports            ImportBatch[]
   createdAt          DateTime             @default(now())
@@ -94,6 +101,7 @@ model Household {
   organization     Organization      @relation(fields: [organizationId], references: [id])
   assignedEncoderId String?
   assignedEncoder  User?             @relation("AssignedEncoder", fields: [assignedEncoderId], references: [id])
+  lastContactAt    DateTime?
   profiles         HouseholdProfile[]
   members          HouseholdMember[]
   assistanceRecords AssistanceRecord[]
@@ -122,14 +130,30 @@ model HouseholdProfile {
   healthNutrition     ProfileHealthNutrition?
   educationLivelihood ProfileEducationLivelihood?
   socialParticipation ProfileSocialParticipation?
+  vulnerability       ProfileVulnerability?
   vulnerabilityFlags  ProfileVulnerabilityFlag[]
   consentRecords      ConsentRecord[]
   members             HouseholdMember[]
+  review              ProfileReview?
   auditLogs           AuditLog[]
   createdAt           DateTime                     @default(now())
   updatedAt           DateTime                     @updatedAt
 
   @@unique([householdId, version])
+}
+
+model ProfileReview {
+  id           String        @id @default(cuid())
+  profileId    String        @unique
+  profile      HouseholdProfile @relation(fields: [profileId], references: [id])
+  state        ReviewState
+  reviewedById String?
+  reviewedBy   User?         @relation("ProfileReviewer", fields: [reviewedById], references: [id])
+  reviewNotes  String?
+  returnReason String?
+  reviewedAt   DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 }
 
 model HouseholdMember {
@@ -151,51 +175,61 @@ model HouseholdMember {
 }
 
 model ProfileHousingSanitation {
-  id                     String           @id @default(cuid())
-  profileId              String           @unique
-  profile                HouseholdProfile @relation(fields: [profileId], references: [id])
-  houseType              String
-  hasElectricity         Boolean
-  hasInternet            Boolean
-  wasteDisposal          Json
-  waterSource            Json
-  toiletFacility         String
-  backgroundGardening    Json
-  pets                   Json
-  floodProne             Boolean
-  floodMonitoringChannels Json
-  solarLampPostNearby    Boolean
-  hasCctv                Boolean
-}
-
-model ProfileHealthNutrition {
   id                    String           @id @default(cuid())
   profileId             String           @unique
   profile               HouseholdProfile @relation(fields: [profileId], references: [id])
-  mealsPerDay           Int
-  signsOfMalnutrition   Boolean
-  weeklyFoodBudget      Decimal          @db.Decimal(12, 2)
-  foodsUsuallyBought    String
-  childSnackFoods       String
-  foodStorage           Json
-  facilityUsageMoments  Json
+  houseType             String
+  hasElectricity        Boolean
+  hasInternet           Boolean
+  wasteDisposal         String
+  waterSource           String
+  waterSourceOther      String?
+  toiletFacility        String
+  backgroundGardening   Json
+  backgroundOther       String?
+  pets                  Json
+  petOther              String?
+  floodProne            Boolean
+  floodMonitoringChannel String
+  solarLampPostNearby   Boolean
+  hasCctv               Boolean
+}
+
+model ProfileHealthNutrition {
+  id                     String           @id @default(cuid())
+  profileId              String           @unique
+  profile                HouseholdProfile @relation(fields: [profileId], references: [id])
+  mealsPerDay            Int
+  signsOfMalnutrition    Boolean
+  weeklyFoodBudget       Decimal          @db.Decimal(12, 2)
+  foodsUsuallyBought     String
+  childSnackFoods        String
+  foodStorage            Json
+  foodStorageOther       String?
+  facilityUsageMoments   Json
+  facilityUsageOther     String?
   firstConsultedContacts Json
-  unmetMedicalNeed      Boolean
-  unmetMedicalReasons   Json
-  accessToHealthcare    Boolean
-  hasHealthInsurance    Boolean
-  illnessInHousehold    Boolean
-  illnessDetails        String?
-  pregnantPresent       Boolean
-  pregnancyAgeWeeks     Int?
-  prenatalSupervision   Boolean
-  prenatalSupervisor    String?
-  recentBirth           Boolean
-  deliveryAttendants    Json
-  deliveryLocation      String?
-  babyVaccinated        Boolean?
-  sleepHours            Int
-  sleepDisruptors       Json
+  firstConsultedOther    String?
+  unmetMedicalNeed       Boolean
+  unmetMedicalReasons    Json
+  unmetMedicalReasonOther String?
+  accessToHealthcare     Boolean
+  hasHealthInsurance     Boolean
+  illnessInHousehold     Boolean
+  illnessDetails         String?
+  pregnantPresent        Boolean
+  pregnancyAge           String?
+  prenatalSupervision    Boolean
+  prenatalSupervisor     String?
+  recentBirth            Boolean
+  deliveryAttendants     Json
+  deliveryAttendantOther String?
+  deliveryLocation       String?
+  babyVaccinationDetails String?
+  sleepHours             Int
+  sleepHoursOther        String?
+  sleepDisruptors        Json
+  sleepDisruptorOther    String?
 }
 
 model ProfileEducationLivelihood {
@@ -204,9 +238,11 @@ model ProfileEducationLivelihood {
   profile                   HouseholdProfile @relation(fields: [profileId], references: [id])
   schoolAgeChildrenEnrolled Boolean
   nonEnrollmentReasons      Json
+  nonEnrollmentReasonOther  String?
   mainSourceOfIncome        String
   incomeSufficient          Boolean
   governmentAssistance      Json
+  governmentAssistanceOther String?
 }
 
 model ProfileSocialParticipation {
@@ -215,6 +251,19 @@ model ProfileSocialParticipation {
   profile                HouseholdProfile @relation(fields: [profileId], references: [id])
   inCommunityOrganization Boolean
   organizationNames      Json
+}
+
+model ProfileVulnerability {
+  id                  String           @id @default(cuid())
+  profileId           String           @unique
+  profile             HouseholdProfile @relation(fields: [profileId], references: [id])
+  seniorPresent       Boolean
+  pwdPresent          Boolean
+  pwdDetails          String?
+  transportationModes Json
+  homeDevices         Json
+  homeDeviceOther     String?
+  finalObservation    String
 }
 
 model ProfileVulnerabilityFlag {
@@ -282,19 +331,21 @@ model FollowUp {
 }
 
 model ConsentRecord {
-  id                        String            @id @default(cuid())
-  householdId               String
-  household                 Household         @relation(fields: [householdId], references: [id])
-  profileId                 String?
-  profile                   HouseholdProfile? @relation(fields: [profileId], references: [id])
-  intervieweeName           String?
+  id                          String            @id @default(cuid())
+  householdId                 String
+  household                   Household         @relation(fields: [householdId], references: [id])
+  profileId                   String?
+  profile                     HouseholdProfile? @relation(fields: [profileId], references: [id])
+  intervieweeName             String?
   intervieweeSignaturePresent Boolean
-  interviewerName           String
-  designation               String
-  privacyNoticeAccepted     Boolean
-  certificationAccepted     Boolean
-  dateAccomplished          DateTime
-  createdAt                 DateTime          @default(now())
+  interviewerName             String
+  interviewerSignaturePresent Boolean
+  designation                 String
+  affiliation                 String?
+  privacyNoticeAccepted       Boolean
+  certificationAccepted       Boolean
+  dateAccomplished            DateTime
+  createdAt                   DateTime          @default(now())
 }
 
 model AuditLog {

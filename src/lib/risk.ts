@@ -87,13 +87,13 @@ export function scoreHousehold(household: HouseholdRecord): RiskScore {
 
   if (
     housingSanitation.floodProne &&
-    housingSanitation.floodMonitoringChannels.includes("NONE")
+    housingSanitation.floodMonitoringChannel === "NONE"
   ) {
     housingEnvironment += 24;
     criticalFlags.push("Flood-prone area with weak alert access");
   }
 
-  if (housingSanitation.wasteDisposal.includes("OPEN_DUMPING")) {
+  if (housingSanitation.wasteDisposal === "OPEN_DUMPING") {
     housingEnvironment += 14;
   }
 

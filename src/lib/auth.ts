@@ -4,7 +4,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { z } from "zod";
 
 import type { UserRole } from "@/lib/domain";
-import { demoUsers } from "@/lib/mock-data";
+import { findUserForCredentials, getDefaultAppUser } from "@/lib/repository";
 
 const credentialsSchema = z.object({
   email: z.email(),
@@ -59,9 +59,9 @@ export const authOptions: NextAuthOptions = {
           return null;
         }
 
-        const match = demoUsers.find(
-          (user) =>
-            user.email === result.data.email && user.password === result.data.password,
+        const match = await findUserForCredentials(
+          result.data.email,
+          result.data.password,
         );
 
         if (!match) {
@@ -90,13 +90,15 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
+      const fallbackUser = await getDefaultAppUser();
+
       if (session.user) {
-        session.user.id = token.sub ?? demoUsers[1].id;
-        session.user.role = (token.role as UserRole) ?? demoUsers[1].role;
+        session.user.id = token.sub ?? fallbackUser.id;
+        session.user.role = (token.role as UserRole) ?? fallbackUser.role;
         session.user.organizationId =
-          (token.organizationId as string) ?? demoUsers[1].organizationId;
+          (token.organizationId as string) ?? fallbackUser.organizationId;
         session.user.organizationName =
-          (token.organizationName as string) ?? demoUsers[1].organizationName;
+          (token.organizationName as string) ?? fallbackUser.organizationName;
       }
 
       return session;
@@ -107,14 +109,5 @@ export const authOptions: NextAuthOptions = {
 export async function getCurrentUser() {
   const session = await getServerSession(authOptions);
 
-  return (
-    session?.user ?? {
-      id: demoUsers[1].id,
-      name: demoUsers[1].name,
-      email: demoUsers[1].email,
-      role: demoUsers[1].role,
-      organizationId: demoUsers[1].organizationId,
-      organizationName: demoUsers[1].organizationName,
-    }
-  );
+  return session?.user ?? getDefaultAppUser();
 }
